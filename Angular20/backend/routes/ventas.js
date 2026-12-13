@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../db');
 const { autenticar, soloRoles } = require('../middleware/auth');
-const { StockError, agruparItems, crearVenta } = require('../services/ventas');
+const { StockError, agruparItems, crearVenta, METODOS_PAGO } = require('../services/ventas');
 
 const router = express.Router();
 // Las ventas de mostrador son solo del personal (los clientes usan pedidos)
@@ -9,7 +9,7 @@ router.use(autenticar, soloRoles('administrador', 'vendedor'));
 
 // Comprobante interno: cabecera de la venta + líneas de detalle
 const SELECT_VENTA = `
-    SELECT v.id, v.numero, v.fecha, v.total,
+    SELECT v.id, v.numero, v.fecha, v.total, v.metodo_pago,
            v.usuario_id, u.nombre AS vendedor,
            v.cliente_id, c.nombre AS cliente, c.documento AS cliente_documento
     FROM ventas v
@@ -41,6 +41,11 @@ router.post('/', async (req, res) => {
         });
     }
 
+    const metodoPago = req.body.metodo_pago ?? 'efectivo';
+    if (!METODOS_PAGO.includes(metodoPago)) {
+        return res.status(400).json({ error: 'Medio de pago no válido: usa efectivo, yape, plin o transferencia' });
+    }
+
     // Se valida el cliente ANTES de abrir la venta: un insert fallido gastaría un número de comprobante
     const clienteId = req.body.cliente_id ?? null;
     if (clienteId !== null) {
@@ -55,6 +60,7 @@ router.post('/', async (req, res) => {
             usuarioId: req.usuario.id,
             clienteId,
             cantidades,
+            metodoPago,
         });
         await cliente.query('COMMIT');
         res.status(201).json(await cargarComprobante(cliente, ventaId)); // misma conexión: pedir otra al grupo puede bloquear

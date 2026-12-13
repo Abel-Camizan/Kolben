@@ -2,10 +2,10 @@ import { DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
-import { FilaMasVendido, FilaStockModelo, Modelo, ReporteVentas } from '../core/models';
+import { FilaMasVendido, FilaStockModelo, Modelo, ReporteGanancia, ReporteVentas, textoMetodo } from '../core/models';
 import { Icono } from '../shared/icono';
 
-type Pestana = 'ventas' | 'stock' | 'vendidos';
+type Pestana = 'ventas' | 'stock' | 'vendidos' | 'ganancia';
 
 interface GrupoStock {
   modelo: string;
@@ -35,6 +35,8 @@ export class Reportes {
   protected readonly ventas = signal<ReporteVentas | null>(null);
   protected readonly grupos = signal<GrupoStock[]>([]);
   protected readonly vendidos = signal<FilaMasVendido[]>([]);
+  protected readonly ganancia = signal<ReporteGanancia | null>(null);
+  protected readonly textoMetodo = textoMetodo;
 
   protected pestana: Pestana = 'ventas';
   protected desde = formatear(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -70,6 +72,8 @@ export class Reportes {
         next: (filas) => this.grupos.set(this.agruparStock(filas)),
         error: fallo,
       });
+    } else if (this.pestana === 'ganancia') {
+      this.api.reporteGanancia(this.desde, this.hasta).subscribe({ next: (r) => this.ganancia.set(r), error: fallo });
     } else {
       this.api
         .reporteMasVendidos(this.desde, this.hasta, this.modeloId)

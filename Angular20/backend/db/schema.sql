@@ -94,6 +94,9 @@ CREATE TABLE IF NOT EXISTS ventas (
     fecha        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     total        NUMERIC(10,2) NOT NULL CHECK (total >= 0)
 );
+-- Medio de pago de la venta (versión alternativa: RF09 del encargo)
+ALTER TABLE ventas ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(15) NOT NULL DEFAULT 'efectivo'
+    CHECK (metodo_pago IN ('efectivo', 'yape', 'plin', 'transferencia'));
 
 CREATE TABLE IF NOT EXISTS detalle_venta (
     id               SERIAL PRIMARY KEY,
@@ -134,6 +137,10 @@ ALTER TABLE usuarios ADD CONSTRAINT usuarios_rol_check
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cliente_id INT REFERENCES clientes(id);
 -- Baja lógica de clientes (UAT 7)
 ALTER TABLE clientes ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Imagen de referencia y proveedor habitual del repuesto (RF13)
+ALTER TABLE repuestos ADD COLUMN IF NOT EXISTS imagen VARCHAR(200);
+ALTER TABLE repuestos ADD COLUMN IF NOT EXISTS proveedor_id INT REFERENCES proveedores(id);
 
 -- Índices para las búsquedas más frecuentes
 CREATE INDEX IF NOT EXISTS idx_repuestos_nombre  ON repuestos (LOWER(nombre));

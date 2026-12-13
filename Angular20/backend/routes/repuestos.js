@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const pool = require('../db');
 const { autenticar, soloRoles } = require('../middleware/auth');
 
@@ -11,6 +13,7 @@ const SELECT_REPUESTO = `
     SELECT r.id, r.codigo, r.nombre, r.precio, r.stock, r.stock_minimo, r.activo,
            r.marca_id, m.nombre AS marca,
            r.categoria_id, c.nombre AS categoria,
+           r.imagen, r.proveedor_id, p.nombre AS proveedor,
            COALESCE(
                json_agg(json_build_object('id', mm.id, 'nombre', mm.nombre) ORDER BY mm.nombre)
                FILTER (WHERE mm.id IS NOT NULL), '[]'
@@ -18,10 +21,11 @@ const SELECT_REPUESTO = `
     FROM repuestos r
     LEFT JOIN marcas m ON m.id = r.marca_id
     LEFT JOIN categorias c ON c.id = r.categoria_id
+    LEFT JOIN proveedores p ON p.id = r.proveedor_id
     LEFT JOIN repuesto_modelo rm ON rm.repuesto_id = r.id
     LEFT JOIN modelos_moto mm ON mm.id = rm.modelo_id`;
 
-const GROUP_BY = 'GROUP BY r.id, m.nombre, c.nombre';
+const GROUP_BY = 'GROUP BY r.id, m.nombre, c.nombre, p.nombre';
 
 // GET /api/repuestos?q=&modelo_id=&marca_id=&categoria_id=&todos=1
 // Búsqueda por nombre/código, modelo, marca o categoría (RF02)
@@ -102,6 +106,9 @@ function validar(b, { parcial }) {
         }
     }
     if (b.modelos !== undefined && !Array.isArray(b.modelos)) return 'modelos debe ser una lista de ids';
+    if (b.proveedor_id !== undefined && b.proveedor_id !== null && !Number.isInteger(Number(b.proveedor_id))) {
+        return 'proveedor_id inválido';
+    }
     return null;
 }
 
@@ -117,7 +124,7 @@ async function guardarModelos(cliente, repuestoId, modelos) {
 
 function errorBD(err, res) {
     if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un repuesto con ese código' });
-    if (err.code === '23503') return res.status(400).json({ error: 'Marca, categoría o modelo inexistente' });
+    if (err.code === '23503') return res.status(400).json({ error: 'Marca, categoría, proveedor o modelo inexistente' });
     return res.status(500).json({ error: 'Error del servidor' });
 }
 
@@ -131,10 +138,10 @@ router.post('/', soloRoles('administrador'), async (req, res) => {
     try {
         await cliente.query('BEGIN');
         const { rows } = await cliente.query(
-            `INSERT INTO repuestos (codigo, nombre, marca_id, categoria_id, precio, stock, stock_minimo)
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+            `INSERT INTO repuestos (codigo, nombre, marca_id, categoria_id, precio, stock, stock_minimo, proveedor_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
             [b.codigo.trim(), b.nombre.trim(), b.marca_id ?? null, b.categoria_id ?? null,
-             b.precio, b.stock ?? 0, b.stock_minimo ?? 0]
+             b.precio, b.stock ?? 0, b.stock_minimo ?? 0, b.proveedor_id ?? null]
         );
         await guardarModelos(cliente, rows[0].id, b.modelos || []);
         await cliente.query('COMMIT');
@@ -182,6 +189,10 @@ router.patch('/:id', soloRoles('administrador'), async (req, res) => {
             return res.status(404).json({ error: 'Repuesto no encontrado' });
         }
         if (b.modelos !== undefined) await guardarModelos(cliente, id, b.modelos);
+        // El proveedor habitual se puede quitar enviando null, por eso no usa COALESCE
+        if (b.proveedor_id !== undefined) {
+            await cliente.query('UPDATE repuestos SET proveedor_id = $1 WHERE id = $2', [b.proveedor_id, id]);
+        }
         await cliente.query('COMMIT');
         const { rows } = await cliente.query(`${SELECT_REPUESTO} WHERE r.id = $1 ${GROUP_BY}`, [id]);
         res.json(rows[0]);
@@ -190,6 +201,55 @@ router.patch('/:id', soloRoles('administrador'), async (req, res) => {
         errorBD(err, res);
     } finally {
         cliente.release();
+    }
+});
+
+// ---------- Imagen de referencia (RF13) ----------
+// Se recibe como data URL (base64) dentro del JSON y se guarda en uploads/repuestos.
+const CARPETA_IMAGENES = path.join(__dirname, '..', 'uploads', 'repuestos');
+const TIPOS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const MAX_BYTES = 1024 * 1024; // 1 MB
+
+function borrarImagen(ruta) {
+    if (!ruta) return;
+    const archivo = path.join(CARPETA_IMAGENES, path.basename(ruta));
+    fs.rm(archivo, { force: true }, () => {});
+}
+
+// PUT /api/repuestos/:id/imagen  { imagen: "data:image/png;base64,..." }  (solo administrador)
+router.put('/:id/imagen', soloRoles('administrador'), async (req, res) => {
+    const id = Number(req.params.id);
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.imagen || ''));
+    if (!m) return res.status(400).json({ error: 'La imagen debe ser PNG, JPG o WEBP' });
+    const datos = Buffer.from(m[2], 'base64');
+    if (datos.length > MAX_BYTES) return res.status(413).json({ error: 'La imagen supera 1 MB' });
+    try {
+        const { rows } = await pool.query('SELECT imagen FROM repuestos WHERE id = $1', [id]);
+        if (!rows[0]) return res.status(404).json({ error: 'Repuesto no encontrado' });
+        fs.mkdirSync(CARPETA_IMAGENES, { recursive: true });
+        const nombre = `${id}-${Date.now()}.${TIPOS[m[1]]}`;
+        fs.writeFileSync(path.join(CARPETA_IMAGENES, nombre), datos);
+        const ruta = `/uploads/repuestos/${nombre}`;
+        await pool.query('UPDATE repuestos SET imagen = $1 WHERE id = $2', [ruta, id]);
+        borrarImagen(rows[0].imagen);
+        res.json({ imagen: ruta });
+    } catch (err) {
+        res.status(500).json({ error: 'Error del servidor' });
+    }
+});
+
+// DELETE /api/repuestos/:id/imagen  (solo administrador)
+router.delete('/:id/imagen', soloRoles('administrador'), async (req, res) => {
+    try {
+        const { rows } = await pool.query(
+            'UPDATE repuestos r SET imagen = NULL FROM repuestos a WHERE r.id = a.id AND r.id = $1 RETURNING a.imagen',
+            [Number(req.params.id)]
+        );
+        if (!rows[0]) return res.status(404).json({ error: 'Repuesto no encontrado' });
+        borrarImagen(rows[0].imagen);
+        res.status(204).end();
+    } catch (err) {
+        res.status(500).json({ error: 'Error del servidor' });
     }
 });
 

@@ -27,7 +27,9 @@ function agruparItems(items) {
 //   cantidades: Map(repuesto_id -> cantidad)
 //   precios: Map(repuesto_id -> precio) opcional; si falta, se usa el precio actual
 // Lanza StockError si algún repuesto no existe, está de baja o no tiene stock.
-async function crearVenta(db, { usuarioId, clienteId = null, cantidades, precios = null }) {
+const METODOS_PAGO = ['efectivo', 'yape', 'plin', 'transferencia'];
+
+async function crearVenta(db, { usuarioId, clienteId = null, cantidades, precios = null, metodoPago = 'efectivo' }) {
     // Bloquea los repuestos en orden de id: dos ventas simultáneas no pueden
     // dejar el stock en negativo ni bloquearse entre sí
     const ids = [...cantidades.keys()].sort((a, b) => a - b);
@@ -60,9 +62,9 @@ async function crearVenta(db, { usuarioId, clienteId = null, cantidades, precios
     }
 
     const { rows: venta } = await db.query(
-        `INSERT INTO ventas (cliente_id, usuario_id, total)
-         VALUES ($1, $2, $3) RETURNING id`,
-        [clienteId, usuarioId, totalCentimos / 100]
+        `INSERT INTO ventas (cliente_id, usuario_id, total, metodo_pago)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [clienteId, usuarioId, totalCentimos / 100, metodoPago]
     );
     const ventaId = venta[0].id;
     await db.query(
@@ -81,4 +83,4 @@ async function crearVenta(db, { usuarioId, clienteId = null, cantidades, precios
     return ventaId;
 }
 
-module.exports = { StockError, agruparItems, crearVenta };
+module.exports = { StockError, agruparItems, crearVenta, METODOS_PAGO };

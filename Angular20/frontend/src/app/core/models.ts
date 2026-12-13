@@ -14,6 +14,7 @@ export interface ItemCatalogo {
   stock: number;
   marca: string | null;
   categoria: string | null;
+  imagen: string | null;
   modelos: Modelo[];
 }
 
@@ -59,6 +60,9 @@ export interface Repuesto {
   marca: string | null;
   categoria_id: number | null;
   categoria: string | null;
+  imagen: string | null;
+  proveedor_id: number | null;
+  proveedor: string | null;
   modelos: Modelo[];
 }
 
@@ -71,6 +75,7 @@ export interface DatosRepuesto {
   precio: number;
   stock: number;
   stock_minimo: number;
+  proveedor_id: number | null;
   modelos: number[];
 }
 
@@ -83,11 +88,23 @@ export interface ItemComprobante {
   subtotal: string;
 }
 
+export type MetodoPago = 'efectivo' | 'yape' | 'plin' | 'transferencia';
+
+export const METODOS_PAGO: { valor: MetodoPago; texto: string }[] = [
+  { valor: 'efectivo', texto: 'Efectivo' },
+  { valor: 'yape', texto: 'Yape' },
+  { valor: 'plin', texto: 'Plin' },
+  { valor: 'transferencia', texto: 'Transferencia' },
+];
+
+export const textoMetodo = (m: MetodoPago): string => METODOS_PAGO.find((x) => x.valor === m)?.texto ?? m;
+
 export interface Comprobante {
   id: number;
   numero: string;
   fecha: string;
   total: string;
+  metodo_pago: MetodoPago;
   vendedor: string;
   cliente: string | null;
   items: ItemComprobante[];
@@ -139,7 +156,27 @@ export interface ReporteVentas {
   hasta: string;
   agrupar: 'dia' | 'semana' | 'mes';
   filas: FilaVentasPeriodo[];
+  por_medio: { metodo_pago: MetodoPago; ventas: number; total: string }[];
   resumen: { ventas: number; total: string };
+}
+
+// Reporte de ganancia aproximada (RF14)
+export interface FilaGanancia {
+  repuesto_id: number;
+  codigo: string;
+  nombre: string;
+  unidades: number;
+  ventas: string;
+  costo_unit: string | null;
+  costo: string | null;
+  ganancia: string | null;
+}
+
+export interface ReporteGanancia {
+  desde: string;
+  hasta: string;
+  resumen: { ventas: string; costo: string; ganancia: string; margen: number; ventas_sin_costo: string; repuestos_sin_costo: number };
+  filas: FilaGanancia[];
 }
 
 export interface FilaStockModelo {

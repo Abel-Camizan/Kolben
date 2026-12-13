@@ -15,3 +15,6 @@ out-tsc/
 *.log
 .DS_Store
 Thumbs.db
+
+# Imágenes subidas por los usuarios
+Angular20/backend/uploads/

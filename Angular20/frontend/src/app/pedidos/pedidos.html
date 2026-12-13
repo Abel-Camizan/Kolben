@@ -41,6 +41,11 @@
               {{ abierto()?.id === p.id ? 'Ocultar' : 'Ver detalle' }}
             </button>
             @if (p.estado === 'pendiente') {
+              <select [name]="'pago' + p.id" [ngModel]="pago[p.id] ?? 'efectivo'" (ngModelChange)="pago[p.id] = $event" title="Medio de pago" aria-label="Medio de pago">
+                @for (m of metodos; track m.valor) {
+                  <option [value]="m.valor">{{ m.texto }}</option>
+                }
+              </select>
               <button type="button" (click)="accion(p, 'confirmar')">Confirmar</button>
               <button type="button" class="secundario" (click)="accion(p, 'cancelar')">Cancelar</button>
             }

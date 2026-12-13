@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
-import { Pedido } from '../core/models';
+import { METODOS_PAGO, MetodoPago, Pedido } from '../core/models';
 import { PedidoDetalle } from '../pedido-detalle/pedido-detalle';
 
 @Component({
@@ -19,6 +19,9 @@ export class Pedidos {
   protected readonly aviso = signal('');
 
   protected estado = 'pendiente';
+  protected readonly metodos = METODOS_PAGO;
+  // Medio de pago elegido para cada pedido pendiente (por id)
+  protected pago: Record<number, MetodoPago> = {};
 
   constructor() {
     this.cargar();
@@ -45,7 +48,7 @@ export class Pedidos {
   protected accion(p: Pedido, accion: 'confirmar' | 'entregar' | 'cancelar') {
     this.error.set('');
     this.aviso.set('');
-    this.api.accionPedido(p.id, accion).subscribe({
+    this.api.accionPedido(p.id, accion, this.pago[p.id] ?? 'efectivo').subscribe({
       next: (r) => {
         const texto = { confirmar: 'confirmado (stock descontado)', entregar: 'entregado', cancelar: 'cancelado' };
         this.aviso.set(`Pedido ${r.numero} ${texto[accion]}`);

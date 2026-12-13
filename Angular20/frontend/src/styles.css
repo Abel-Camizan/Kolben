@@ -366,7 +366,30 @@ tr.inactivo td { color: var(--texto-3); }
   background: #f3f4f6;
   color: var(--texto-3);
 }
+.producto-imagen img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--radio); }
 .producto h3 { margin: 0; font-size: 15px; }
+/* Imagen de referencia del repuesto (formulario y listado) */
+.imagen-repuesto { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.vista-imagen { display: grid; place-items: center; width: 96px; height: 96px; border-radius: var(--radio); background: #f3f4f6; color: var(--texto-3); overflow: hidden; }
+.vista-imagen img { width: 100%; height: 100%; object-fit: contain; }
+.archivo {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.archivo:hover { background: #f3f4f6; }
+.archivo input[type='file'] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.nombre-con-imagen { display: flex; align-items: center; gap: 10px; }
+.miniatura { width: 36px; height: 36px; object-fit: contain; border-radius: 6px; background: #f3f4f6; flex: none; }
 .producto .modelos { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 .producto .modelos span { padding: 1px 8px; border-radius: 999px; background: #f3f4f6; color: var(--texto-2); font-size: 11px; }
 .producto-pie { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; }

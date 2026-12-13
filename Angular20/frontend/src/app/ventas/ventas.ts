@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
-import { Cliente, Comprobante, Modelo, Repuesto } from '../core/models';
+import { Cliente, Comprobante, METODOS_PAGO, MetodoPago, Modelo, Repuesto, textoMetodo } from '../core/models';
 
 interface LineaCarrito {
   repuesto: Repuesto;
@@ -28,6 +28,11 @@ export class Ventas {
   protected readonly cliente = signal<Cliente | null>(null);
   protected readonly sugerencias = signal<Cliente[]>([]);
   protected textoCliente = '';
+
+  // Medio de pago de la venta (RF12)
+  protected readonly metodos = METODOS_PAGO;
+  protected readonly textoMetodo = textoMetodo;
+  protected metodoPago: MetodoPago = 'efectivo';
 
   protected texto = '';
   protected modeloId: number | null = null;
@@ -116,12 +121,13 @@ export class Ventas {
     this.error.set('');
     this.enviando.set(true);
     const items = this.carrito().map((l) => ({ repuesto_id: l.repuesto.id, cantidad: l.cantidad }));
-    this.api.registrarVenta(items, this.cliente()?.id ?? null).subscribe({
+    this.api.registrarVenta(items, this.cliente()?.id ?? null, this.metodoPago).subscribe({
       next: (c) => {
         this.enviando.set(false);
         this.comprobante.set(c);
         this.carrito.set([]);
         this.cliente.set(null);
+        this.metodoPago = 'efectivo';
         this.buscar(); // refresca el stock
       },
       error: (e) => {

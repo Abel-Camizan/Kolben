@@ -31,7 +31,7 @@ router.get('/', async (req, res) => {
     }
     try {
         const { rows } = await pool.query(
-            `SELECT r.id, r.codigo, r.nombre, r.precio, r.stock,
+            `SELECT r.id, r.codigo, r.nombre, r.precio, r.stock, r.imagen,
                     m.nombre AS marca, c.nombre AS categoria,
                     COALESCE(
                         json_agg(json_build_object('id', mm.id, 'nombre', mm.nombre) ORDER BY mm.nombre)

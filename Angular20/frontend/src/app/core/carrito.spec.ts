@@ -3,7 +3,7 @@ import { Carrito } from './carrito';
 import { ItemCatalogo } from './models';
 
 function repuesto(id: number, precio: string, stock: number): ItemCatalogo {
-  return { id, codigo: `R${id}`, nombre: `Repuesto ${id}`, precio, stock, marca: null, categoria: null, modelos: [] };
+  return { id, codigo: `R${id}`, nombre: `Repuesto ${id}`, precio, stock, marca: null, categoria: null, imagen: null, modelos: [] };
 }
 
 describe('Carrito', () => {

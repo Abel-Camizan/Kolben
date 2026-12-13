@@ -11,6 +11,7 @@
     <p>
       {{ c.fecha | date: 'dd/MM/yyyy HH:mm' }} · Vendedor: {{ c.vendedor }}
       @if (c.cliente) { · Cliente: {{ c.cliente }} }
+      · Pago: <strong>{{ textoMetodo(c.metodo_pago) }}</strong>
     </p>
     <table>
       <thead>
@@ -148,6 +149,15 @@
             <tr><th colspan="2">Total</th><th colspan="2">S/ {{ total() | number: '1.2-2' }}</th></tr>
           </tfoot>
         </table>
+
+        <label class="campo">
+          Medio de pago
+          <select name="metodoPago" [(ngModel)]="metodoPago">
+            @for (m of metodos; track m.valor) {
+              <option [value]="m.valor">{{ m.texto }}</option>
+            }
+          </select>
+        </label>
 
         @if (error()) {
           <p class="error">{{ error() }}</p>
