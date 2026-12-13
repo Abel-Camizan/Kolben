@@ -1,7 +1,7 @@
 <header class="cabecera-pagina">
   <div>
     <h1>Reportes</h1>
-    <p>Ventas por periodo, stock por modelo y repuestos más vendidos.</p>
+    <p>Ventas por periodo y medio de pago, stock por modelo, más vendidos y ganancia aproximada.</p>
   </div>
   <button type="button" class="secundario no-imprimir" (click)="imprimir()"><app-icono nombre="imprimir" />Imprimir</button>
 </header>
@@ -12,6 +12,7 @@
     <button type="button" [class.secundario]="pestana !== 'ventas'" (click)="elegir('ventas')">Ventas por periodo</button>
     <button type="button" [class.secundario]="pestana !== 'stock'" (click)="elegir('stock')">Stock por modelo</button>
     <button type="button" [class.secundario]="pestana !== 'vendidos'" (click)="elegir('vendidos')">Más vendidos</button>
+    <button type="button" [class.secundario]="pestana !== 'ganancia'" (click)="elegir('ganancia')">Ganancia</button>
   </div>
 
   <div class="filtros no-imprimir">
@@ -28,7 +29,7 @@
           <option value="mes">Mes</option>
         </select>
       </label>
-    } @else {
+    } @else if (pestana !== 'ganancia') {
       <label>
         Modelo de moto
         <select name="modelo" [(ngModel)]="modeloId" (ngModelChange)="cargar()">
@@ -72,6 +73,24 @@
           <tfoot>
             <tr><th>Total</th><th>{{ r.resumen.ventas }}</th><th>S/ {{ r.resumen.total | number: '1.2-2' }}</th></tr>
           </tfoot>
+        </table>
+
+        <h3>Ventas por medio de pago</h3>
+        <table>
+          <thead>
+            <tr><th>Medio de pago</th><th>N.º de ventas</th><th>Total</th></tr>
+          </thead>
+          <tbody>
+            @for (m of r.por_medio; track m.metodo_pago) {
+              <tr>
+                <td>{{ textoMetodo(m.metodo_pago) }}</td>
+                <td>{{ m.ventas }}</td>
+                <td>S/ {{ m.total | number: '1.2-2' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3">No hay ventas en este rango.</td></tr>
+            }
+          </tbody>
         </table>
       }
     }
@@ -128,6 +147,41 @@
           }
         </tbody>
       </table>
+    }
+    @case ('ganancia') {
+      @if (ganancia(); as g) {
+        <div class="kpis">
+          <div class="kpi"><span>Ventas con costo conocido</span><strong>S/ {{ g.resumen.ventas | number: '1.2-2' }}</strong></div>
+          <div class="kpi"><span>Costo de lo vendido</span><strong>S/ {{ g.resumen.costo | number: '1.2-2' }}</strong></div>
+          <div class="kpi"><span>Ganancia aproximada</span><strong>S/ {{ g.resumen.ganancia | number: '1.2-2' }}</strong><small>Margen {{ g.resumen.margen }} %</small></div>
+        </div>
+        @if (g.resumen.repuestos_sin_costo > 0) {
+          <p class="aviso">
+            {{ g.resumen.repuestos_sin_costo }} repuesto(s) vendidos sin ingreso registrado (S/ {{ g.resumen.ventas_sin_costo | number: '1.2-2' }}):
+            no suman a la ganancia porque no se conoce su costo.
+          </p>
+        }
+        <p><small>Costo = último costo unitario registrado en los ingresos de mercadería.</small></p>
+        <table>
+          <thead>
+            <tr><th>Código</th><th>Repuesto</th><th>Unidades</th><th>Ventas</th><th>Costo unit.</th><th>Ganancia</th></tr>
+          </thead>
+          <tbody>
+            @for (f of g.filas; track f.repuesto_id) {
+              <tr>
+                <td>{{ f.codigo }}</td>
+                <td>{{ f.nombre }}</td>
+                <td>{{ f.unidades }}</td>
+                <td>S/ {{ f.ventas | number: '1.2-2' }}</td>
+                <td>{{ f.costo_unit === null ? 'Sin costo' : 'S/ ' + (f.costo_unit | number: '1.2-2') }}</td>
+                <td [class.agotado]="f.ganancia !== null && +f.ganancia < 0">{{ f.ganancia === null ? '—' : 'S/ ' + (f.ganancia | number: '1.2-2') }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6">No hay ventas en este rango.</td></tr>
+            }
+          </tbody>
+        </table>
+      }
     }
   }
 </section>

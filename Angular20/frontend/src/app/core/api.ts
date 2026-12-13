@@ -10,13 +10,18 @@ import {
   FilaStockModelo,
   Ingreso,
   ItemCatalogo,
+  MetodoPago,
   Modelo,
   Pedido,
   Proveedor,
   Repuesto,
+  ReporteGanancia,
   ReporteVentas,
   UsuarioAdmin,
 } from './models';
+
+// Las imágenes de repuestos las sirve el backend en /uploads
+export const urlImagen = (ruta: string | null): string | null => (ruta ? API_URL.replace(/\/api$/, '') + ruta : null);
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -60,8 +65,9 @@ export class Api {
     return this.http.get<Pedido>(`${API_URL}/pedidos/${id}`);
   }
 
-  accionPedido(id: number, accion: 'cancelar' | 'confirmar' | 'entregar') {
-    return this.http.post<Pedido>(`${API_URL}/pedidos/${id}/${accion}`, {});
+  accionPedido(id: number, accion: 'cancelar' | 'confirmar' | 'entregar', metodoPago: MetodoPago = 'efectivo') {
+    const cuerpo = accion === 'confirmar' ? { metodo_pago: metodoPago } : {};
+    return this.http.post<Pedido>(`${API_URL}/pedidos/${id}/${accion}`, cuerpo);
   }
 
   // --- Proveedores e ingresos de mercadería (administrador) ---
@@ -127,6 +133,11 @@ export class Api {
     return this.http.get<FilaStockModelo[]>(`${API_URL}/reportes/stock`, { params });
   }
 
+  reporteGanancia(desde: string, hasta: string) {
+    const params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    return this.http.get<ReporteGanancia>(`${API_URL}/reportes/ganancia`, { params });
+  }
+
   reporteMasVendidos(desde: string, hasta: string, modeloId: number | null) {
     let params = new HttpParams().set('desde', desde).set('hasta', hasta);
     if (modeloId) params = params.set('modelo_id', modeloId);
@@ -187,7 +198,20 @@ export class Api {
     return this.http.patch<Repuesto>(`${API_URL}/repuestos/${id}`, datos);
   }
 
-  registrarVenta(items: { repuesto_id: number; cantidad: number }[], clienteId: number | null = null) {
-    return this.http.post<Comprobante>(`${API_URL}/ventas`, { items, cliente_id: clienteId });
+  // Imagen de referencia como data URL (PNG, JPG o WEBP de hasta 1 MB)
+  subirImagen(id: number, imagen: string) {
+    return this.http.put<{ imagen: string }>(`${API_URL}/repuestos/${id}/imagen`, { imagen });
+  }
+
+  quitarImagen(id: number) {
+    return this.http.delete<void>(`${API_URL}/repuestos/${id}/imagen`);
+  }
+
+  registrarVenta(
+    items: { repuesto_id: number; cantidad: number }[],
+    clienteId: number | null = null,
+    metodoPago: MetodoPago = 'efectivo',
+  ) {
+    return this.http.post<Comprobante>(`${API_URL}/ventas`, { items, cliente_id: clienteId, metodo_pago: metodoPago });
   }
 }

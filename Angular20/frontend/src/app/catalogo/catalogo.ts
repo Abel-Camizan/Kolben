@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Api } from '../core/api';
+import { Api, urlImagen } from '../core/api';
 import { Auth } from '../core/auth';
 import { Carrito } from '../core/carrito';
 import { ItemCatalogo, Modelo } from '../core/models';
@@ -20,6 +20,7 @@ export class Catalogo {
   protected readonly resultados = signal<ItemCatalogo[]>([]);
   protected readonly error = signal('');
 
+  protected readonly urlImagen = urlImagen;
   protected texto = '';
   protected modeloId: number | null = null;
   private temporizador?: ReturnType<typeof setTimeout>;

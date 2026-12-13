@@ -29,7 +29,13 @@
 <div class="productos">
   @for (r of resultados(); track r.id) {
     <article class="producto">
-      <div class="producto-imagen"><app-icono nombre="repuestos" [tamano]="34" /></div>
+      <div class="producto-imagen">
+        @if (r.imagen) {
+          <img [src]="urlImagen(r.imagen)" [alt]="r.nombre" loading="lazy" />
+        } @else {
+          <app-icono nombre="repuestos" [tamano]="34" />
+        }
+      </div>
       <small>{{ r.codigo }}</small>
       <h3>{{ r.nombre }}</h3>
       <small>{{ r.marca }}@if (r.categoria) { · {{ r.categoria }} }</small>

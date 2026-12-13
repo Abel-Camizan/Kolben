@@ -1,7 +1,7 @@
 const express = require('express');
 const pool = require('../db');
 const { autenticar, soloRoles } = require('../middleware/auth');
-const { StockError, agruparItems, crearVenta } = require('../services/ventas');
+const { StockError, agruparItems, crearVenta, METODOS_PAGO } = require('../services/ventas');
 
 const router = express.Router();
 router.use(autenticar);
@@ -166,6 +166,10 @@ router.post('/:id/cancelar', async (req, res) => {
 // el pedido sigue pendiente y se informa qué repuesto falla.
 router.post('/:id/confirmar', soloRoles(...PERSONAL), async (req, res) => {
     const id = Number(req.params.id);
+    const metodoPago = req.body?.metodo_pago ?? 'efectivo';
+    if (!METODOS_PAGO.includes(metodoPago)) {
+        return res.status(400).json({ error: 'Medio de pago no válido: usa efectivo, yape, plin o transferencia' });
+    }
     const db = await pool.connect();
     try {
         await db.query('BEGIN');
@@ -197,6 +201,7 @@ router.post('/:id/confirmar', soloRoles(...PERSONAL), async (req, res) => {
             clienteId: rows[0].cliente_id,
             cantidades,
             precios,
+            metodoPago,
         });
         await db.query(
             `UPDATE pedidos SET estado = 'confirmado', venta_id = $1, actualizado_en = NOW() WHERE id = $2`,

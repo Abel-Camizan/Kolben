@@ -58,10 +58,19 @@ router.get('/ventas', async (req, res) => {
             (acc, r) => ({ ventas: acc.ventas + r.ventas, total: acc.total + Math.round(Number(r.total) * 100) }),
             { ventas: 0, total: 0 }
         );
+        const { rows: medios } = await pool.query(
+            `SELECT v.metodo_pago, COUNT(*)::int AS ventas, SUM(v.total) AS total
+             FROM ventas v
+             WHERE ${FECHA_VENTA} BETWEEN $1::date AND $2::date
+             GROUP BY 1
+             ORDER BY 3 DESC`,
+            [rango.desde, rango.hasta]
+        );
         res.json({
             desde: rango.desde,
             hasta: rango.hasta,
             agrupar,
+            por_medio: medios,
             filas: rows.map((r) => ({
                 periodo: r.periodo,
                 ventas: r.ventas,
@@ -129,6 +138,60 @@ router.get('/mas-vendidos', async (req, res) => {
             params
         );
         res.json({ desde: rango.desde, hasta: rango.hasta, filas: rows });
+    } catch (err) {
+        res.status(500).json({ error: 'Error del servidor' });
+    }
+});
+
+// GET /api/reportes/ganancia?desde=&hasta=   (RF14: ganancia aproximada)
+// Ganancia = (precio de venta - último costo registrado en los ingresos) × unidades.
+// Los repuestos que nunca tuvieron un ingreso no tienen costo: se informan aparte y no suman ganancia.
+router.get('/ganancia', async (req, res) => {
+    try {
+        const rango = await leerRango(req, res);
+        if (!rango) return;
+        const { rows } = await pool.query(
+            `WITH ultimo_costo AS (
+                 SELECT DISTINCT ON (d.repuesto_id) d.repuesto_id, d.costo_unit
+                 FROM detalle_ingreso d
+                 JOIN ingresos i ON i.id = d.ingreso_id
+                 ORDER BY d.repuesto_id, i.fecha DESC, d.id DESC
+             )
+             SELECT r.id AS repuesto_id, r.codigo, r.nombre,
+                    SUM(d.cantidad)::int AS unidades,
+                    SUM(d.cantidad * d.precio_unitario) AS ventas,
+                    uc.costo_unit,
+                    SUM(d.cantidad * uc.costo_unit) AS costo,
+                    SUM(d.cantidad * (d.precio_unitario - uc.costo_unit)) AS ganancia
+             FROM detalle_venta d
+             JOIN ventas v ON v.id = d.venta_id
+             JOIN repuestos r ON r.id = d.repuesto_id
+             LEFT JOIN ultimo_costo uc ON uc.repuesto_id = r.id
+             WHERE ${FECHA_VENTA} BETWEEN $1::date AND $2::date
+             GROUP BY r.id, uc.costo_unit
+             ORDER BY ganancia DESC NULLS LAST, ventas DESC, r.nombre`,
+            [rango.desde, rango.hasta]
+        );
+        // Totales en céntimos para no arrastrar errores de decimales
+        const cent = (x) => Math.round(Number(x || 0) * 100);
+        const conCosto = rows.filter((f) => f.costo_unit !== null);
+        const sinCosto = rows.filter((f) => f.costo_unit === null);
+        const ventas = conCosto.reduce((s, f) => s + cent(f.ventas), 0);
+        const costo = conCosto.reduce((s, f) => s + cent(f.costo), 0);
+        const ganancia = conCosto.reduce((s, f) => s + cent(f.ganancia), 0);
+        res.json({
+            desde: rango.desde,
+            hasta: rango.hasta,
+            resumen: {
+                ventas: (ventas / 100).toFixed(2),
+                costo: (costo / 100).toFixed(2),
+                ganancia: (ganancia / 100).toFixed(2),
+                margen: ventas ? Math.round((ganancia / ventas) * 1000) / 10 : 0,
+                ventas_sin_costo: (sinCosto.reduce((s, f) => s + cent(f.ventas), 0) / 100).toFixed(2),
+                repuestos_sin_costo: sinCosto.length,
+            },
+            filas: rows,
+        });
     } catch (err) {
         res.status(500).json({ error: 'Error del servidor' });
     }

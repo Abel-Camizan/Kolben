@@ -1,4 +1,5 @@
 require('dotenv').config({ quiet: true });
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const pool = require('./db');
@@ -16,8 +17,11 @@ const clientesRoutes = require('./routes/clientes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
-app.use(express.json());
+// Solo los orígenes permitidos (por defecto, la interfaz en desarrollo) pueden llamar a la API
+const ORIGENES = (process.env.CORS_ORIGIN || 'http://localhost:4200').split(',').map((o) => o.trim());
+app.use(cors({ origin: ORIGENES }));
+app.use(express.json({ limit: '2mb' })); // las imágenes de repuestos llegan en base64
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d' }));
 
 app.get('/api/saludo', (req, res) => {
     res.json({

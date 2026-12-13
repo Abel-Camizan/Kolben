@@ -84,6 +84,41 @@
         <input name="stock_minimo" type="number" min="0" step="1" [(ngModel)]="formulario.stock_minimo" />
       </label>
 
+      <label>
+        Proveedor habitual
+        <select name="proveedor" [(ngModel)]="formulario.proveedor_id">
+          <option [ngValue]="null">Sin proveedor habitual</option>
+          @for (p of proveedores(); track p.id) {
+            <option [ngValue]="p.id">{{ p.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <fieldset>
+        <legend>Imagen de referencia</legend>
+        <div class="imagen-repuesto">
+          <div class="vista-imagen">
+            @if (imagenNueva(); as nueva) {
+              <img [src]="nueva" alt="Imagen nueva del repuesto" />
+            } @else if (imagenActual() && !quitarImagen) {
+              <img [src]="urlImagen(imagenActual())" alt="Imagen actual del repuesto" />
+            } @else {
+              <app-icono nombre="repuestos" [tamano]="30" />
+            }
+          </div>
+          <div class="acciones">
+            <label class="boton secundario archivo">
+              Elegir imagen
+              <input type="file" name="imagen" accept="image/png,image/jpeg,image/webp" (change)="elegirImagen($event)" />
+            </label>
+            @if (imagenNueva() || (imagenActual() && !quitarImagen)) {
+              <button type="button" class="secundario" (click)="descartarImagen()">Quitar</button>
+            }
+            <small>PNG, JPG o WEBP de hasta 1 MB</small>
+          </div>
+        </div>
+      </fieldset>
+
       <fieldset>
         <legend>Modelos compatibles</legend>
         @for (m of modelos(); track m.id) {
@@ -129,8 +164,15 @@
           <tr [class.inactivo]="!r.activo">
             <td>{{ r.codigo }}</td>
             <td>
-              {{ r.nombre }}
-              <small>{{ r.categoria }}</small>
+              <span class="nombre-con-imagen">
+                @if (r.imagen) {
+                  <img [src]="urlImagen(r.imagen)" alt="" class="miniatura" loading="lazy" />
+                }
+                <span>
+                  {{ r.nombre }}
+                  <small>{{ r.categoria }}@if (r.proveedor) { · {{ r.proveedor }} }</small>
+                </span>
+              </span>
             </td>
             <td>{{ r.marca }}</td>
             <td>
